@@ -1,0 +1,153 @@
+server:
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: circulation-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+        username: nacos
+        password: nacos
+        namespace: public
+        group: DEFAULT_GROUP
+        cluster-name: DEFAULT
+
+    loadbalancer:
+      cache:
+        enabled: true
+        ttl: 35s
+        capacity: 256
+
+    # 启用openfeign的熔断
+    openfeign:
+      circuitbreaker:
+        enabled: true  # 启用熔断器
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 5000
+            loggerLevel: basic
+
+    # 启用circuitbreaker配置
+    circuitbreaker:
+      resilience4j:
+        enabled: true
+
+  datasource:
+    url: jdbc:mysql://circulation-db:3306/circulation_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+    username: circulation_user
+    password: circulation_pass
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+        connection:
+          characterEncoding: UTF-8
+        hbm2ddl:
+          charset_name: UTF-8
+
+  http:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# Feign client configuration
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 3000
+        readTimeout: 5000
+        loggerLevel: basic
+
+  # 启用熔断器
+  circuitbreaker:
+    enabled: true
+
+  httpclient:
+    enabled: true
+  okhttp:
+    enabled: false
+
+# 启用Resilience4j配置
+# 这些配置会触发熔断器的初始化
+resilience4j:
+  circuitbreaker:
+    instances:
+      bookClient:
+        registerHealthIndicator: true
+        failureRateThreshold: 50
+        slowCallRateThreshold: 50
+        slowCallDurationThreshold: 2s
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        eventConsumerBufferSize: 10
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - "feign.FeignException$NotFound"
+          - "org.springframework.web.client.HttpClientErrorException$NotFound"
+      userClient:
+        registerHealthIndicator: true
+        failureRateThreshold: 50
+        slowCallRateThreshold: 50
+        slowCallDurationThreshold: 2s
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        eventConsumerBufferSize: 10
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - "feign.FeignException$NotFound"
+          - "org.springframework.web.client.HttpClientErrorException$NotFound"
+  retry:
+    instances:
+      bookClient:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        retryExceptions:
+          - "java.net.ConnectException"
+          - "java.net.SocketTimeoutException"
+      userClient:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        retryExceptions:
+          - "java.net.ConnectException"
+          - "java.net.SocketTimeoutException"
+
+logging:
+  level:
+    com.zjgsu.ljt.circulation_service: DEBUG
+    feign: DEBUG
+    org.springframework.cloud.openfeign: DEBUG
